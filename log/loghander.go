@@ -158,6 +158,13 @@ func (h *MyHandler) appendAttr(buf []byte, prefix string, a slog.Attr) []byte {
 	if a.Equal(slog.Attr{}) {
 		return buf
 	}
+	// Resolve lazy LogValuer values so they are formatted the same as
+	// eagerly built values. slog.Value.Kind reports KindLogValuer for any
+	// value implementing LogValuer, so Resolve covers all cases (including
+	// nested LogValuers, with panic recovery).
+	if a.Value.Kind() == slog.KindLogValuer {
+		a.Value = a.Value.Resolve()
+	}
 	switch a.Value.Kind() {
 	case slog.KindGroup:
 		if a.Key != "" {
@@ -167,18 +174,11 @@ func (h *MyHandler) appendAttr(buf []byte, prefix string, a slog.Attr) []byte {
 			buf = h.appendAttr(buf, prefix, a)
 		}
 		return buf
-	case slog.KindLogValuer:
-		a.Value = a.Value.Resolve()
-		fallthrough
 	default:
 		buf = append(buf, ' ')
 		buf = append(buf, prefix...)
 		buf = append(buf, a.Key...)
 		buf = append(buf, '=')
-		switch a.Value.Kind() {
-		case slog.KindLogValuer:
-
-		}
 		return fmt.Appendf(buf, "%v", a.Value.Any())
 	}
 }
